@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Generala Virtual 🎲 — Anotador para Dados Físicos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Fredoka"', '"Nunito"', 'system-ui', 'sans-serif'],
+                        sans: ['"Nunito"', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Fondo alegre y vibrante estilo juego de mesa moderno */
+        body {
+            background:
+                radial-gradient(circle at 12% 10%, rgba(254, 240, 138, 0.85) 0%, transparent 42%),
+                radial-gradient(circle at 88% 12%, rgba(251, 146, 160, 0.72) 0%, transparent 45%),
+                radial-gradient(circle at 15% 88%, rgba(94, 234, 212, 0.75) 0%, transparent 48%),
+                radial-gradient(circle at 85% 85%, rgba(196, 181, 253, 0.82) 0%, transparent 50%),
+                linear-gradient(135deg, #fff7ed 0%, #fef3c7 30%, #e0f2fe 65%, #f3e8ff 100%);
+            min-height: 100dvh;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Decoración flotante de fondo (estrellas, confeti y mini dados) */
+        .bg-deco-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0px) rotate(var(--rot, 0deg)); }
+            50% { transform: translateY(-9px) rotate(calc(var(--rot, 0deg) + 8deg)); }
+        }
+        .deco-item {
+            position: absolute;
+            animation: gentleFloat var(--dur, 6s) ease-in-out infinite;
+            opacity: 0.55;
+        }
+
+        /* Confeti de celebración en podio */
+        @keyframes confettiFall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            z-index: 60;
+            pointer-events: none;
+            animation: confettiFall 2.8s linear forwards;
+        }
+
+        /* Tarjetas suaves tipo cristal blanco */
+        .soft-card {
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 12px 30px -10px rgba(79, 70, 229, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+        }
+
+        /* Banner de turno en degradado naranja-rosa */
+        .turn-banner-grad {
+            background: linear-gradient(90deg, #fb923c 0%, #f97316 32%, #f43f5e 70%, #ec4899 100%);
+            box-shadow: 0 10px 22px -6px rgba(244, 63, 94, 0.45);
+        }
+
+        /* Tarjeta destacada "JUGANDO AHORA" que toma el color de la jugadora activa */
+        .spotlight-card {
+            transition: background 0.35s ease, box-shadow 0.35s ease;
+        }
+
+        /* Visibilidad segura de modales */
+        .modal-backdrop {
+            display: none;
+        }
+        .modal-backdrop.is-open {
+            display: flex;
+        }
+
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 9999px; }
+
+        /* Estilos de impresión como respaldo extra para PDF */
+        @media print {
+            body { background: #ffffff !important; }
+            .no-print, .bg-deco-layer { display: none !important; }
+            .soft-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body class="relative font-sans">
+
+    <!-- CAPA DECORATIVA: ESTRELLAS, CONFETI Y MINI DADOS -->
+    <div class="bg-deco-layer" aria-hidden="true">
+        <span class="deco-item text-amber-400 text-2xl" style="top:4%; left:6%; --rot:-12deg; --dur:5.5s;">★</span>
+        <span class="deco-item text-pink-400 text-lg" style="top:11%; right:9%; --rot:18deg; --dur:6.2s;">✦</span>
+        <span class="deco-item text-teal-400 text-xl" style="top:28%; left:3%; --rot:25deg; --dur:7s;">●</span>
+        <span class="deco-item text-violet-400 text-2xl" style="top:42%; right:4%; --rot:-20deg; --dur:6.5s;">★</span>
+        <span class="deco-item text-orange-300 text-xl" style="top:65%; left:5%; --rot:15deg; --dur:5.8s;">▲</span>
+        <span class="deco-item text-sky-400 text-2xl" style="top:78%; right:6%; --rot:-15deg; --dur:7.2s;">✦</span>
+        <span class="deco-item text-rose-400 text-base" style="top:90%; left:14%; --rot:35deg; --dur:6s;">■</span>
+        <span class="deco-item text-amber-400 text-xl" style="top:92%; right:18%; --rot:-10deg; --dur:5.4s;">★</span>
+
+        <!-- Mini dados SVG sutiles -->
+        <svg class="deco-item w-7 h-7 text-violet-400/50" style="top:18%; left:14%; --rot:-18deg; --dur:8s;" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/>
+        </svg>
+        <svg class="deco-item w-6 h-6 text-teal-500/45" style="top:56%; right:10%; --rot:22deg; --dur:7.5s;" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="8.5" cy="8.5" r="1.7"/><circle cx="15.5" cy="15.5" r="1.7"/>
+        </svg>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL MOBILE-FIRST -->
+    <div class="relative z-10 max-w-lg mx-auto px-3 py-3 sm:px-4 sm:py-4 flex flex-col gap-3 min-h-[100dvh]">
+
+        <!-- ENCABEZADO -->
+        <header class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="min-w-0">
+                <h1 class="font-display font-bold text-2xl sm:text-[26px] leading-tight tracking-tight flex items-center gap-1.5">
+                    <span class="bg-gradient-to-r from-cyan-500 via-violet-500 to-rose-500 bg-clip-text text-transparent">
+                        Generala Virtual
+                    </span>
+                    <span class="text-xl sm:text-2xl shrink-0">🎲</span>
+                </h1>
+            </div>
+
+            <!-- Botón Jugadoras -->
+            <button type="button" id="btn-open-players" class="no-print shrink-0 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white border-2 border-amber-200 text-slate-800 font-display font-semibold text-xs sm:text-sm shadow-sm flex items-center gap-1.5 active:scale-95 transition cursor-pointer">
+                <span>👥</span>
+                <span>Jugadoras</span>
+            </button>
+        </header>
+
+        <!-- 1. TARJETA DESTACADA "JUGANDO AHORA" -->
+        <section id="turn-spotlight-card" class="spotlight-card relative rounded-3xl px-3 py-3.5 sm:px-4 sm:py-4 flex items-center justify-between gap-2 text-white no-print overflow-hidden" style="background: linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%); box-shadow: 0 12px 26px -8px rgba(6, 182, 212, 0.55);">
+            <!-- Estrellitas decorativas sutiles -->
+            <span class="pointer-events-none select-none absolute top-2 left-10 text-white/30 text-sm">✦</span>
+            <span class="pointer-events-none select-none absolute bottom-2 right-12 text-white/25 text-lg">★</span>
+
+            <button type="button" id="btn-prev-turn" title="Turno anterior" class="relative z-10 w-10 h-10 rounded-full bg-white/25 hover:bg-white/35 flex items-center justify-center font-bold text-lg active:scale-90 transition cursor-pointer shrink-0">
+                ←
+            </button>
+
+            <div class="relative z-10 flex-1 min-w-0 flex flex-col items-center text-center">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-900 font-extrabold text-[10px] tracking-wider uppercase shadow-xs mb-1">
+                    ★ JUGANDO AHORA
+                </span>
+                <div id="turn-banner-name" class="font-display font-bold text-2xl sm:text-3xl leading-none tracking-wide uppercase truncate max-w-full">
+                    SOFI 🎲
+                </div>
+                <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    <span id="turn-banner-progress" class="text-xs font-bold text-white/95">
+                        0 / 11 completadas
+                    </span>
+                    <span id="turn-banner-next" class="px-2.5 py-0.5 rounded-full bg-black/20 text-[11px] font-bold text-white backdrop-blur-xs">
+                        Sigue: Martu →
+                    </span>
+                </div>
+            </div>
+
+            <button type="button" id="btn-next-turn" title="Siguiente turno" class="relative z-10 w-10 h-10 rounded-full bg-white/25 hover:bg-white/35 flex items-center justify-center font-bold text-lg active:scale-90 transition cursor-pointer shrink-0">
+                →
+            </button>
+        </section>
+
+        <!-- 2. TABLA DE PUNTAJES -->
+        <section id="scorecard-section" class="soft-card rounded-3xl border border-white/80 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-center">
+                    <thead>
+                        <tr id="table-header-row" class="border-b border-slate-200/80 bg-white/70">
+                            <!-- Generado dinámicamente -->
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100">
+                        <!-- Generado dinámicamente -->
+                    </tbody>
+                    <tfoot>
+                        <tr id="table-footer-row" class="border-t-2 border-slate-200/90 bg-gradient-to-r from-amber-50 via-rose-50 to-violet-50">
+                            <!-- Generado dinámicamente -->
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <!-- 3. TARJETA "A [NOMBRE] LE FALTA COMPLETAR:" -->
+        <section class="soft-card rounded-3xl border border-white/80 p-3.5 sm:p-4 no-print">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+                <h2 id="missing-title" class="font-display font-semibold text-sm sm:text-base text-slate-800">
+                    A Sofi le falta completar:
+                </h2>
+                <span id="missing-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-violet-100 text-violet-700 shrink-0">
+                    11 pendientes
+                </span>
+            </div>
+            <div id="missing-chips-container" class="flex flex-wrap gap-1.5 sm:gap-2">
+                <!-- Chips tocables generados dinámicamente -->
+            </div>
+        </section>
+
+        <!-- 4. ACCIONES RÁPIDAS: DESHACER Y NUEVA PARTIDA -->
+        <section class="grid grid-cols-2 gap-2.5 no-print">
+            <button type="button" id="btn-undo" class="py-2.5 px-3 rounded-2xl bg-white/90 hover:bg-white disabled:opacity-45 disabled:cursor-not-allowed border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                <span>↩️</span>
+                <span>Deshacer</span>
+            </button>
+            <button type="button" id="btn-new-game" class="py-2.5 px-3 rounded-2xl bg-white/90 hover:bg-rose-50 border border-rose-200 text-rose-600 font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                <span>🔄</span>
+                <span>Nueva partida</span>
+            </button>
+        </section>
+
+        <!-- 5. BOTONES DE EXPORTACIÓN (PNG Y PDF) -->
+        <section class="grid grid-cols-2 gap-2.5 pb-2 no-print">
+            <button type="button" id="btn-export-png" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white font-display font-semibold text-sm shadow-lg shadow-cyan-500/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
+                <span>📷</span>
+                <span>Guardar PNG</span>
+            </button>
+            <button type="button" id="btn-export-pdf" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white font-display font-semibold text-sm shadow-lg shadow-rose-500/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
+                <span>📄</span>
+                <span>Guardar PDF</span>
+            </button>
+        </section>
+
+    </div>
+
+    <!-- ======================================================================
+         MODAL SELECTOR DE PUNTAJE (BOTTOM-SHEET EN MÓVIL)
+         ====================================================================== -->
+    <div id="score-modal" class="modal-backdrop fixed inset-0 z-50 items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+        <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border-t-4 sm:border-t border-white">
+            <div class="flex items-center justify-between mb-1">
+                <span id="score-modal-player-badge" class="px-3 py-0.5 rounded-full text-xs font-extrabold text-white">
+                    Sofi
+                </span>
+                <button type="button" id="btn-close-score-modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center cursor-pointer">
+                    ✕
+                </button>
+            </div>
+            <h3 id="score-modal-title" class="font-display font-bold text-2xl text-slate-800 mt-1">
+                Escalera
+            </h3>
+            <p id="score-modal-subtitle" class="text-xs font-semibold text-slate-500 mb-4">
+                Elegí el puntaje obtenido con tus dados físicos:
+            </p>
+
+            <!-- Opciones de puntaje -->
+            <div id="score-options-grid" class="grid grid-cols-2 gap-2.5 mb-3">
+                <!-- Generado dinámicamente -->
+            </div>
+
+            <!-- Botones inferiores: Tachar y Borrar -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="btn-scratch-score" class="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer">
+                    ✕ Tachar (0)
+                </button>
+                <button type="button" id="btn-clear-score" class="py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer">
+                    🧹 Borrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL GESTOR DE JUGADORAS (2 A 6)
+         ====================================================================== -->
+    <div id="players-modal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display font-bold text-xl text-slate-800">👥 Jugadoras (2 a 6)</h3>
+                <button type="button" id="btn-close-players-modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <div class="flex gap-2 mb-3">
+                <input type="text" id="new-player-input" placeholder="Nombre (ej. Vale)..." maxlength="12" class="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-violet-400">
+                <button type="button" id="btn-add-player" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-display font-semibold text-sm shadow-sm active:scale-95 transition cursor-pointer">
+                    Sumar
+                </button>
+            </div>
+
+            <div id="players-list-container" class="space-y-2 max-h-60 overflow-y-auto mb-4">
+                <!-- Generado dinámicamente -->
+            </div>
+
+            <button type="button" id="btn-done-players" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-display font-semibold text-sm cursor-pointer">
+                Listo
+            </button>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL CONFIRMACIÓN NUEVA PARTIDA
+         ====================================================================== -->
+    <div id="reset-modal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl text-center">
+            <div class="text-4xl mb-2">🔄</div>
+            <h3 class="font-display font-bold text-xl text-slate-800 mb-1">¿Nueva partida?</h3>
+            <p class="text-xs font-semibold text-slate-500 mb-4">
+                Se borrarán todos los puntajes actuales, pero se mantendrán las jugadoras.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="btn-cancel-reset" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" id="btn-confirm-reset" class="py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm cursor-pointer">
+                    Sí, borrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL PODIO / FIN DE PARTIDA
+         ====================================================================== -->
+    <div id="podium-modal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl text-center border-4 border-amber-300">
+            <div class="text-5xl mb-1">🏆</div>
+            <span id="podium-badge" class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-[11px] font-extrabold uppercase tracking-wider mb-2">
+                ¡Partida Finalizada!
+            </span>
+            <h2 id="podium-winner-title" class="font-display font-bold text-2xl text-slate-800 mb-4">
+                ¡Ganó Sofi!
+            </h2>
+
+            <div id="podium-ranking-list" class="space-y-2 mb-4 text-left">
+                <!-- Ranking final -->
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-3">
+                <button type="button" id="btn-podium-png" class="py-2.5 px-3 rounded-2xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-700 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📷</span><span>Guardar PNG</span>
+                </button>
+                <button type="button" id="btn-podium-pdf" class="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📄</span><span>Guardar PDF</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-podium-close" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+                    Ver tabla
+                </button>
+                <button type="button" id="btn-podium-rematch" class="py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 text-white font-display font-semibold text-xs shadow-md cursor-pointer">
+                    Revancha 🎲
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL VISTA PREVIA DE IMAGEN PNG (RESPALDO PARA SAFARI / IPHONE)
+         ====================================================================== -->
+    <div id="png-preview-modal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-4 shadow-2xl text-center">
+            <div class="flex items-center justify-between mb-2">
+                <span class="font-display font-bold text-base text-slate-800">📷 Imagen Lista</span>
+                <button type="button" id="btn-close-png-modal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <p class="text-[11px] font-semibold text-slate-500 mb-2">
+                En iPhone/Safari mantené presionada la imagen para guardarla en Fotos o compartirla:
+            </p>
+            <div class="max-h-[55dvh] overflow-auto rounded-2xl border border-slate-200 mb-3 bg-slate-50">
+                <img id="png-preview-img" src="" alt="Generala Virtual Resultado" class="w-full h-auto block">
+            </div>
+            <a id="png-direct-link" href="#" download="generala-virtual.png" class="block w-full py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-display font-semibold text-sm shadow-sm">
+                Descargar PNG
+            </a>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICACIÓN -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900/95 text-white text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2.5 whitespace-nowrap max-w-[92vw]">
+        <span id="toast-text" class="truncate">Guardado</span>
+        <button type="button" id="btn-toast-undo" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] transition active:scale-95 cursor-pointer shrink-0">
+            Deshacer
+        </button>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. DEFINICIÓN DE CATEGORÍAS Y PALETA POR JUGADORA
+           ========================================================================== */
+        const CATEGORIES = [
+            { id: "1",        label: "1",        icon: "⚀", type: "num",   num: 1, chipCls: "bg-cyan-50 border-cyan-200 text-cyan-800" },
+            { id: "2",        label: "2",        icon: "⚁", type: "num",   num: 2, chipCls: "bg-amber-50 border-amber-200 text-amber-800" },
+            { id: "3",        label: "3",        icon: "⚂", type: "num",   num: 3, chipCls: "bg-rose-50 border-rose-200 text-rose-800" },
+            { id: "4",        label: "4",        icon: "⚃", type: "num",   num: 4, chipCls: "bg-emerald-50 border-emerald-200 text-emerald-800" },
+            { id: "5",        label: "5",        icon: "⚄", type: "num",   num: 5, chipCls: "bg-violet-50 border-violet-200 text-violet-800" },
+            { id: "6",        label: "6",        icon: "⚅", type: "num",   num: 6, chipCls: "bg-sky-50 border-sky-200 text-sky-800" },
+            { id: "escalera", label: "Escalera", icon: "🪜", type: "major", base: 20, servida: 25, chipCls: "bg-orange-50 border-orange-200 text-orange-800" },
+            { id: "full",     label: "Full",     icon: "🏠", type: "major", base: 30, servida: 35, chipCls: "bg-purple-50 border-purple-200 text-purple-800" },
+            { id: "poker",    label: "Póker",    icon: "🃏", type: "major", base: 40, servida: 45, chipCls: "bg-teal-50 border-teal-200 text-teal-800" },
+            { id: "generala", label: "Generala", icon: "⭐", type: "major", base: 50, servida: 50, chipCls: "bg-pink-50 border-pink-200 text-pink-800" },
+            { id: "doble",    label: "Doble",    icon: "💎", type: "major", base: 100, servida: 100, chipCls: "bg-indigo-50 border-indigo-200 text-indigo-800" }
+        ];
+
+        const PLAYER_COLORS = [
+            { hex: "#06b6d4", tint: "rgba(6, 182, 212, 0.11)",  ring: "#22d3ee" }, // Turquesa
+            { hex: "#f43f5e", tint: "rgba(244, 63, 94, 0.10)",  ring: "#fb7185" }, // Coral
+            { hex: "#8b5cf6", tint: "rgba(139, 92, 246, 0.11)", ring: "#a78bfa" }, // Violeta
+            { hex: "#f59e0b", tint: "rgba(245, 158, 11, 0.12)", ring: "#fbbf24" }, // Ámbar
+            { hex: "#10b981", tint: "rgba(16, 185, 129, 0.11)", ring: "#34d399" }, // Esmeralda
+            { hex: "#0ea5e9", tint: "rgba(14, 165, 233, 0.11)", ring: "#38bdf8" }  // Celeste
+        ];
+
+        function createEmptyScores() {
+            const obj = {};
+            CATEGORIES.forEach(c => { obj[c.id] = null; });
+            return obj;
+        }
+
+        /* ==========================================================================
+           2. ESTADO GLOBAL + AUTOGUARDADO EN LOCALSTORAGE + HISTORIAL UNDO
+           ========================================================================== */
+        const STORAGE_KEY = "generalaVirtual_v1";
+
+        let state = {
+            players: ["Sofi", "Martu", "Majo"],
+            scores: [createEmptyScores(), createEmptyScores(), createEmptyScores()],
+            currentPlayerIdx: 0,
+            history: [] // pila de snapshots para Deshacer
+        };
+
+        function cloneData(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function pushHistorySnapshot() {
+            state.history.push({
+                players: cloneData(state.players),
+                scores: cloneData(state.scores),
+                currentPlayerIdx: state.currentPlayerIdx
+            });
+            if (state.history.length > 25) {
+                state.history.shift();
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.players) && parsed.players.length >= 2) {
+                        state.players = parsed.players;
+                        state.scores = Array.isArray(parsed.scores) ? parsed.scores : state.players.map(createEmptyScores);
+                        state.currentPlayerIdx = typeof parsed.currentPlayerIdx === "number" ? parsed.currentPlayerIdx : 0;
+                        state.history = Array.isArray(parsed.history) ? parsed.history : [];
+                        while (state.scores.length < state.players.length) {
+                            state.scores.push(createEmptyScores());
+                        }
+                        if (state.currentPlayerIdx >= state.players.length) {
+                            state.currentPlayerIdx = 0;
+                        }
+                    }
+                }
+            } catch (e) {
+                // LocalStorage no disponible
+            }
+        }
+
+        function saveState() {
+            try {
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // LocalStorage no disponible
+            }
+        }
+
+        function getPlayerColor(idx) {
+            return PLAYER_COLORS[idx % PLAYER_COLORS.length];
+        }
+
+        function getFilledCount(pIdx) {
+            const sc = state.scores[pIdx];
+            if (!sc) return 0;
+            return CATEGORIES.filter(c => sc[c.id] !== null).length;
+        }
+
+        function getPlayerTotal(pIdx) {
+            const sc = state.scores[pIdx];
+            if (!sc) return 0;
+            let total = 0;
+            CATEGORIES.forEach(c => {
+                if (typeof sc[c.id] === "number") total += sc[c.id];
+            });
+            return total;
+        }
+
+        function getSortedRanking() {
+            return state.players.map((name, idx) => ({
+                name,
+                idx,
+                total: getPlayerTotal(idx),
+                filled: getFilledCount(idx)
+            })).sort((a, b) => b.total - a.total);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        /* ==========================================================================
+           3. RENDERIZADO DE UI (BANNER, TABLA, FALTANTES, BOTÓN UNDO)
+           ========================================================================== */
+        function renderAll() {
+            renderTurnBanner();
+            renderTable();
+            renderMissingCategoriesCard();
+            renderUndoButton();
+        }
+
+        function renderTurnBanner() {
+            const pIdx = state.currentPlayerIdx;
+            const pName = state.players[pIdx];
+            const col = getPlayerColor(pIdx);
+            const nextIdx = (pIdx + 1) % state.players.length;
+            const nextName = state.players[nextIdx];
+            const filled = getFilledCount(pIdx);
+
+            const card = document.getElementById("turn-spotlight-card");
+            if (card) {
+                card.style.background = `linear-gradient(135deg, ${col.hex} 0%, ${col.ring} 100%)`;
+                card.style.boxShadow = `0 14px 28px -8px ${col.hex}88`;
+            }
+
+            const nameEl = document.getElementById("turn-banner-name");
+            if (nameEl) nameEl.textContent = `${pName.toUpperCase()} 🎲`;
+
+            const progEl = document.getElementById("turn-banner-progress");
+            if (progEl) {
+                progEl.textContent = filled >= CATEGORIES.length
+                    ? "11 / 11 completadas ✓"
+                    : `${filled} / ${CATEGORIES.length} completadas`;
+            }
+
+            const nextEl = document.getElementById("turn-banner-next");
+            if (nextEl) nextEl.textContent = `Sigue: ${nextName} →`;
+        }
+
+        function renderTable() {
+            const headerRow = document.getElementById("table-header-row");
+            const tbody = document.getElementById("table-body");
+            const footerRow = document.getElementById("table-footer-row");
+
+            // Header
+            let hHtml = `<th class="py-3 px-2.5 text-left font-display font-semibold text-xs sm:text-sm text-slate-500 w-24">Categoría</th>`;
+            state.players.forEach((name, idx) => {
+                const col = getPlayerColor(idx);
+                const filled = getFilledCount(idx);
+                const isTurn = (idx === state.currentPlayerIdx);
+                const activeStyle = isTurn
+                    ? `style="background-color:${col.tint}; border-top:3px solid ${col.hex}; border-left:3px solid ${col.hex}; border-right:3px solid ${col.hex};"`
+                    : "";
+                hHtml += `
+                    <th data-select-player="${idx}" ${activeStyle} class="py-2 px-1.5 cursor-pointer transition align-bottom">
+                        <div class="flex flex-col items-center justify-end gap-0.5">
+                            ${isTurn ? `<span class="text-sm leading-none mb-0.5" title="Turno actual">🎲</span>` : `<span class="h-4"></span>`}
+                            <span class="font-display font-bold text-xs sm:text-[13px] whitespace-nowrap" style="color:${isTurn ? col.hex : '#64748b'};">
+                                ${escapeHtml(name)} (${filled}/11)
+                            </span>
+                        </div>
+                    </th>
+                `;
+            });
+            headerRow.innerHTML = hHtml;
+
+            // Body
+            let bHtml = "";
+            CATEGORIES.forEach(cat => {
+                bHtml += `<tr class="hover:bg-slate-50/70 transition">`;
+                bHtml += `<td class="py-2.5 px-2.5 text-left font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${cat.label}</td>`;
+
+                state.players.forEach((_, pIdx) => {
+                    const col = getPlayerColor(pIdx);
+                    const isTurn = (pIdx === state.currentPlayerIdx);
+                    const val = state.scores[pIdx][cat.id];
+                    const cellStyle = isTurn
+                        ? `style="background-color:${col.tint}; border-left:3px solid ${col.hex}; border-right:3px solid ${col.hex};"`
+                        : "";
+
+                    let cellContent = "";
+                    if (val === null) {
+                        cellContent = `<span class="text-slate-300 font-bold text-base">—</span>`;
+                    } else if (val === 0) {
+                        cellContent = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-600 font-black text-xs">✕</span>`;
+                    } else {
+                        const isServida = (cat.type === "major" && val === cat.servida && cat.id !== "generala" && cat.id !== "doble");
+                        cellContent = `<span class="font-extrabold ${isTurn ? 'text-slate-900' : 'text-slate-600'} text-sm sm:text-base">${val}</span>${isServida ? ` <span class="text-[10px] font-bold text-amber-600">(Serv)</span>` : ""}`;
+                    }
+
+                    bHtml += `
+                        <td data-cell-player="${pIdx}" data-cell-cat="${cat.id}" ${cellStyle} class="py-2.5 px-1.5 cursor-pointer active:opacity-70 transition">
+                            ${cellContent}
+                        </td>
+                    `;
+                });
+
+                bHtml += `</tr>`;
+            });
+            tbody.innerHTML = bHtml;
+
+            // Footer TOTAL
+            let fHtml = `<td class="py-3 px-2.5 text-left font-display font-bold text-sm sm:text-base text-slate-800">Total</td>`;
+            state.players.forEach((_, pIdx) => {
+                const col = getPlayerColor(pIdx);
+                const total = getPlayerTotal(pIdx);
+                const isTurn = (pIdx === state.currentPlayerIdx);
+                const footStyle = isTurn
+                    ? `style="background-color:${col.tint}; border-left:3px solid ${col.hex}; border-right:3px solid ${col.hex}; border-bottom:3px solid ${col.hex};"`
+                    : "";
+                fHtml += `
+                    <td ${footStyle} class="py-3 px-1.5 font-display font-bold text-base sm:text-lg">
+                        <span style="color:${isTurn ? col.hex : '#475569'};">${total}</span>
+                    </td>
+                `;
+            });
+            footerRow.innerHTML = fHtml;
+        }
+
+        function renderMissingCategoriesCard() {
+            const pIdx = state.currentPlayerIdx;
+            const pName = state.players[pIdx];
+            const playerScores = state.scores[pIdx];
+
+            document.getElementById("missing-title").textContent = `A ${pName} le falta completar:`;
+
+            const missing = CATEGORIES.filter(c => playerScores[c.id] === null);
+            const badge = document.getElementById("missing-count-badge");
+            const container = document.getElementById("missing-chips-container");
+
+            if (missing.length === 0) {
+                badge.textContent = "¡Completo!";
+                badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 shrink-0";
+                container.innerHTML = `<div class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-2xl px-3 py-2 w-full text-center">🎉 ¡${escapeHtml(pName)} ya completó las 11 categorías!</div>`;
+                return;
+            }
+
+            badge.textContent = `${missing.length} ${missing.length === 1 ? "pendiente" : "pendientes"}`;
+            badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-violet-100 text-violet-700 shrink-0";
+
+            let html = "";
+            missing.forEach(cat => {
+                const isDobleLocked = (cat.id === "doble" && playerScores["generala"] !== 50);
+                html += `
+                    <button type="button" data-chip-cat="${cat.id}" class="px-3 py-1.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition cursor-pointer ${cat.chipCls} ${isDobleLocked ? "opacity-60" : ""}">
+                        <span>${isDobleLocked ? "🔒" : cat.icon}</span>
+                        <span>${cat.label}</span>
+                    </button>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderUndoButton() {
+            const btn = document.getElementById("btn-undo");
+            btn.disabled = state.history.length === 0;
+        }
+
+        /* ==========================================================================
+           4. SELECTOR DE PUNTAJE (MODAL BOTTOM-SHEET)
+           ========================================================================== */
+        let editingTarget = null; // { playerIdx, catId, wasEmpty }
+
+        function openScorePicker(playerIdx, catId) {
+            const cat = CATEGORIES.find(c => c.id === catId);
+            if (!cat) return;
+
+            const currentVal = state.scores[playerIdx][catId];
+            editingTarget = { playerIdx, catId, wasEmpty: currentVal === null };
+
+            const pColor = getPlayerColor(playerIdx);
+            const badge = document.getElementById("score-modal-player-badge");
+            badge.textContent = state.players[playerIdx];
+            badge.style.backgroundColor = pColor.hex;
+
+            document.getElementById("score-modal-title").textContent = `${cat.icon} ${cat.label}`;
+            const subtitle = document.getElementById("score-modal-subtitle");
+            const grid = document.getElementById("score-options-grid");
+
+            let html = "";
+
+            if (cat.id === "doble") {
+                const hasSimpleGenerala = (state.scores[playerIdx]["generala"] === 50);
+                if (hasSimpleGenerala) {
+                    subtitle.textContent = "Elegí el puntaje obtenido:";
+                    html = `
+                        <button type="button" data-pick-val="100" class="col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 text-white font-display font-bold text-base shadow-md active:scale-95 transition cursor-pointer">
+                            💎 100 pts (Doble Generala)
+                        </button>
+                    `;
+                } else {
+                    subtitle.textContent = "Para anotar 100 pts, primero debés anotar la Generala simple (50 pts).";
+                    html = `
+                        <div class="col-span-2 py-3 px-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold text-center">
+                            🔒 Doble Generala bloqueada (solo podés tacharla o borrarla)
+                        </div>
+                    `;
+                }
+            } else if (cat.type === "num") {
+                subtitle.textContent = "Elegí cuántos puntos sumaste con tus dados:";
+                for (let count = 1; count <= 5; count++) {
+                    const pts = count * cat.num;
+                    html += `
+                        <button type="button" data-pick-val="${pts}" class="py-3 px-3 rounded-2xl bg-slate-50 hover:bg-cyan-50 border-2 border-slate-200 hover:border-cyan-400 text-slate-800 font-display font-bold text-base transition active:scale-95 cursor-pointer">
+                            ${pts} <span class="font-sans text-xs font-semibold text-slate-500">(${count}×${cat.num})</span>
+                        </button>
+                    `;
+                }
+            } else if (cat.id === "generala") {
+                subtitle.textContent = "¿Cómo salió la Generala?";
+                html = `
+                    <button type="button" data-pick-val="50" class="py-3.5 px-3 rounded-2xl bg-slate-50 hover:bg-pink-50 border-2 border-slate-200 hover:border-pink-400 text-slate-800 font-display font-bold text-sm transition active:scale-95 cursor-pointer">
+                        Armada (50)
+                    </button>
+                    <button type="button" data-pick-val="SERV_WIN" class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-display font-bold text-sm shadow-md transition active:scale-95 cursor-pointer">
+                        🏆 Servida (¡Victoria!)
+                    </button>
+                `;
+            } else {
+                // Escalera, Full, Póker
+                subtitle.textContent = "¿Salió armada o servida en el primer tiro?";
+                html = `
+                    <button type="button" data-pick-val="${cat.base}" class="py-3.5 px-3 rounded-2xl bg-slate-50 hover:bg-teal-50 border-2 border-slate-200 hover:border-teal-400 text-slate-800 font-display font-bold text-sm transition active:scale-95 cursor-pointer">
+                        Armada (${cat.base})
+                    </button>
+                    <button type="button" data-pick-val="${cat.servida}" class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-display font-bold text-sm shadow-sm transition active:scale-95 cursor-pointer">
+                        ✨ Servida (${cat.servida})
+                    </button>
+                `;
+            }
+
+            grid.innerHTML = html;
+            openModal("score-modal");
+        }
+
+        function applyScore(rawVal) {
+            if (!editingTarget) return;
+            const { playerIdx, catId } = editingTarget;
+            const savedPlayerName = state.players[playerIdx];
+
+            pushHistorySnapshot();
+
+            if (rawVal === "SERV_WIN") {
+                state.scores[playerIdx]["generala"] = 50;
+                closeModal("score-modal");
+                renderAll();
+                saveState();
+                openPodiumModal(savedPlayerName, "¡GENERALA SERVIDA! Victoria automática 🏆");
+                launchConfetti();
+                return;
+            }
+
+            const numVal = parseInt(rawVal, 10);
+            state.scores[playerIdx][catId] = numVal;
+
+            // Si tachan la Generala simple, limpiar la Doble si estuviera cargada
+            if (catId === "generala" && numVal !== 50) {
+                state.scores[playerIdx]["doble"] = null;
+            }
+
+            // Avance automático fluido hacia la siguiente jugadora en la lista
+            const nextPlayerIdx = (playerIdx + 1) % state.players.length;
+            state.currentPlayerIdx = nextPlayerIdx;
+            const nextPlayerName = state.players[nextPlayerIdx];
+
+            closeModal("score-modal");
+            renderAll();
+            saveState();
+            showToast(`✓ Guardado para ${savedPlayerName} • Sigue: ${nextPlayerName}`, true);
+
+            checkGameFinished();
+        }
+
+        function clearCurrentScore() {
+            if (!editingTarget) return;
+            const { playerIdx, catId } = editingTarget;
+            if (state.scores[playerIdx][catId] === null) {
+                closeModal("score-modal");
+                return;
+            }
+            pushHistorySnapshot();
+            state.scores[playerIdx][catId] = null;
+            if (catId === "generala") {
+                state.scores[playerIdx]["doble"] = null;
+            }
+            closeModal("score-modal");
+            renderAll();
+            saveState();
+            showToast("🧹 Casillero borrado");
+        }
+
+        function undoLastMove() {
+            if (state.history.length === 0) return;
+            const prev = state.history.pop();
+            state.players = prev.players;
+            state.scores = prev.scores;
+            state.currentPlayerIdx = prev.currentPlayerIdx;
+            renderAll();
+            saveState();
+            showToast("↩️ Última jugada deshecha");
+        }
+
+        function checkGameFinished() {
+            const allDone = state.scores.every(sc => CATEGORIES.every(c => sc[c.id] !== null));
+            if (allDone) {
+                const ranking = getSortedRanking();
+                openPodiumModal(ranking[0].name, "Todas completaron 11/11");
+                launchConfetti();
+            }
+        }
+
+        /* ==========================================================================
+           5. GESTOR DE JUGADORAS, PODIO Y CONFETI
+           ========================================================================== */
+        function renderPlayersManager() {
+            const container = document.getElementById("players-list-container");
+            let html = "";
+            state.players.forEach((name, idx) => {
+                const col = getPlayerColor(idx);
+                html += `
+                    <div class="flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="w-4 h-4 rounded-full shrink-0" style="background-color:${col.hex};"></span>
+                        <input type="text" data-rename-idx="${idx}" value="${escapeHtml(name)}" maxlength="12" class="flex-1 bg-transparent text-sm font-bold text-slate-800 focus:outline-none border-b border-transparent focus:border-violet-400 px-1">
+                        <button type="button" data-remove-idx="${idx}" class="w-7 h-7 rounded-full hover:bg-rose-100 text-slate-400 hover:text-rose-600 font-bold text-xs cursor-pointer" title="Quitar">✕</button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function addPlayer() {
+            const inp = document.getElementById("new-player-input");
+            const name = inp.value.trim();
+            if (!name) return;
+            if (state.players.length >= 6) {
+                showToast("Máximo 6 jugadoras por partida");
+                return;
+            }
+            pushHistorySnapshot();
+            state.players.push(name);
+            state.scores.push(createEmptyScores());
+            inp.value = "";
+            renderPlayersManager();
+            renderAll();
+            saveState();
+        }
+
+        function removePlayer(idx) {
+            if (state.players.length <= 2) {
+                showToast("Mínimo 2 jugadoras para jugar");
+                return;
+            }
+            pushHistorySnapshot();
+            state.players.splice(idx, 1);
+            state.scores.splice(idx, 1);
+            if (state.currentPlayerIdx >= state.players.length) {
+                state.currentPlayerIdx = 0;
+            }
+            renderPlayersManager();
+            renderAll();
+            saveState();
+        }
+
+        function confirmNewGame() {
+            pushHistorySnapshot();
+            state.scores = state.players.map(createEmptyScores);
+            state.currentPlayerIdx = 0;
+            closeModal("reset-modal");
+            closeModal("podium-modal");
+            renderAll();
+            saveState();
+            showToast("🎲 ¡Nueva partida lista!");
+        }
+
+        function openPodiumModal(winnerName, badgeText) {
+            document.getElementById("podium-badge").textContent = badgeText;
+            document.getElementById("podium-winner-title").textContent = `¡Ganó ${winnerName}!`;
+
+            const ranking = getSortedRanking();
+            const medals = ["🥇", "🥈", "🥉", "4°", "5°", "6°"];
+            let html = "";
+            ranking.forEach((r, idx) => {
+                const col = getPlayerColor(r.idx);
+                html += `
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${idx === 0 ? "bg-amber-50 border-amber-300" : "bg-slate-50 border-slate-200"}">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base font-bold">${medals[idx]}</span>
+                            <span class="w-3 h-3 rounded-full" style="background-color:${col.hex};"></span>
+                            <span class="font-bold text-sm text-slate-800">${escapeHtml(r.name)}</span>
+                        </div>
+                        <span class="font-display font-bold text-base" style="color:${col.hex};">${r.total} pts</span>
+                    </div>
+                `;
+            });
+            document.getElementById("podium-ranking-list").innerHTML = html;
+            openModal("podium-modal");
+        }
+
+        function launchConfetti() {
+            const colors = ["#06b6d4", "#f43f5e", "#f59e0b", "#8b5cf6", "#10b981", "#ec4899"];
+            for (let i = 0; i < 42; i++) {
+                const el = document.createElement("div");
+                el.className = "confetti-piece";
+                el.style.left = `${Math.random() * 100}vw`;
+                el.style.width = `${6 + Math.random() * 7}px`;
+                el.style.height = `${8 + Math.random() * 9}px`;
+                el.style.borderRadius = Math.random() > 0.5 ? "9999px" : "2px";
+                el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                el.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+                el.style.animationDelay = `${Math.random() * 0.4}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 4200);
+            }
+        }
+
+        /* ==========================================================================
+           6. EXPORTACIÓN NATIVA A PNG (CANVAS) Y PDF PURO (OFFLINE)
+           ========================================================================== */
+        function getFormattedDate() {
+            const now = new Date();
+            return now.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) +
+                   " · " + now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) + " hs";
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function exportPNG() {
+            try {
+                const n = state.players.length;
+                const dpr = 2;
+                const labelW = 140;
+                const colW = Math.max(92, Math.floor(420 / n));
+                const pad = 28;
+                const width = pad * 2 + labelW + n * colW;
+                const headerH = 148;
+                const tHeadH = 44;
+                const rowH = 38;
+                const totH = 48;
+                const footH = 44;
+                const height = headerH + tHeadH + CATEGORIES.length * rowH + totH + footH;
+
+                const cv = document.createElement("canvas");
+                cv.width = width * dpr;
+                cv.height = height * dpr;
+                const ctx = cv.getContext("2d");
+                ctx.scale(dpr, dpr);
+
+                // Fondo vibrante suave
+                const bg = ctx.createLinearGradient(0, 0, width, height);
+                bg.addColorStop(0, "#fef3c7");
+                bg.addColorStop(0.5, "#e0f2fe");
+                bg.addColorStop(1, "#f3e8ff");
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, width, height);
+
+                // Tarjeta blanca interna
+                ctx.fillStyle = "#ffffff";
+                roundRect(ctx, 14, 14, width - 28, height - 28, 22);
+                ctx.fill();
+
+                // Título
+                ctx.textAlign = "center";
+                ctx.font = "700 26px Fredoka, Nunito, sans-serif";
+                ctx.fillStyle = "#7c3aed";
+                ctx.fillText("GENERALA VIRTUAL", width / 2, 54);
+
+                ctx.font = "600 12px Nunito, sans-serif";
+                ctx.fillStyle = "#64748b";
+                ctx.fillText(`Anotador para dados físicos · ${getFormattedDate()}`, width / 2, 76);
+
+                // Banner líder
+                const ranking = getSortedRanking();
+                const leader = ranking[0];
+                const bGrad = ctx.createLinearGradient(pad, 0, width - pad, 0);
+                bGrad.addColorStop(0, "#fb923c");
+                bGrad.addColorStop(1, "#ec4899");
+                ctx.fillStyle = bGrad;
+                roundRect(ctx, pad, 92, width - pad * 2, 38, 19);
+                ctx.fill();
+
+                ctx.font = "700 14px Fredoka, Nunito, sans-serif";
+                ctx.fillStyle = "#ffffff";
+                ctx.fillText(`Líder: ${leader.name} (${leader.total} pts)`, width / 2, 116);
+
+                // Tabla
+                const tx = pad;
+                const tw = width - pad * 2;
+                let cy = headerH;
+
+                // Header
+                ctx.textAlign = "left";
+                ctx.font = "700 13px Fredoka, Nunito, sans-serif";
+                ctx.fillStyle = "#64748b";
+                ctx.fillText("Categoría", tx + 10, cy + 26);
+
+                ctx.textAlign = "center";
+                state.players.forEach((pName, idx) => {
+                    const col = getPlayerColor(idx);
+                    const cx = tx + labelW + idx * colW + colW / 2;
+                    ctx.fillStyle = col.hex;
+                    roundRect(ctx, cx - 42, cy + 8, 84, 26, 13);
+                    ctx.fill();
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "700 11px Nunito, sans-serif";
+                    ctx.fillText(`${pName} (${getFilledCount(idx)}/11)`, cx, cy + 25);
+                });
+
+                cy += tHeadH;
+
+                CATEGORIES.forEach((cat, rIdx) => {
+                    if (rIdx % 2 === 0) {
+                        ctx.fillStyle = "#f8fafc";
+                        ctx.fillRect(tx, cy, tw, rowH);
+                    }
+                    ctx.strokeStyle = "#e2e8f0";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(tx, cy + rowH);
+                    ctx.lineTo(tx + tw, cy + rowH);
+                    ctx.stroke();
+
+                    ctx.textAlign = "left";
+                    ctx.font = "700 13px Nunito, sans-serif";
+                    ctx.fillStyle = "#334155";
+                    ctx.fillText(cat.label, tx + 10, cy + 24);
+
+                    ctx.textAlign = "center";
+                    state.players.forEach((_, pIdx) => {
+                        const cx = tx + labelW + pIdx * colW + colW / 2;
+                        const val = state.scores[pIdx][cat.id];
+                        if (val === null) {
+                            ctx.fillStyle = "#cbd5e1";
+                            ctx.font = "700 14px Nunito, sans-serif";
+                            ctx.fillText("—", cx, cy + 24);
+                        } else if (val === 0) {
+                            ctx.fillStyle = "#e11d48";
+                            ctx.font = "800 13px Nunito, sans-serif";
+                            ctx.fillText("X", cx, cy + 24);
+                        } else {
+                            ctx.fillStyle = "#0f172a";
+                            ctx.font = "800 14px Nunito, sans-serif";
+                            ctx.fillText(String(val), cx, cy + 24);
+                        }
+                    });
+                    cy += rowH;
+                });
+
+                // Fila Total
+                ctx.fillStyle = "#fef3c7";
+                roundRect(ctx, tx, cy + 4, tw, totH - 6, 12);
+                ctx.fill();
+
+                ctx.textAlign = "left";
+                ctx.font = "700 15px Fredoka, Nunito, sans-serif";
+                ctx.fillStyle = "#1e293b";
+                ctx.fillText("TOTAL", tx + 12, cy + 31);
+
+                ctx.textAlign = "center";
+                state.players.forEach((_, pIdx) => {
+                    const cx = tx + labelW + pIdx * colW + colW / 2;
+                    ctx.font = "700 16px Fredoka, Nunito, sans-serif";
+                    ctx.fillStyle = getPlayerColor(pIdx).hex;
+                    ctx.fillText(`${getPlayerTotal(pIdx)}`, cx, cy + 31);
+                });
+
+                ctx.textAlign = "center";
+                ctx.font = "600 11px Nunito, sans-serif";
+                ctx.fillStyle = "#94a3b8";
+                ctx.fillText("Generala Virtual · Reglas CABA", width / 2, height - 24);
+
+                const dataUrl = cv.toDataURL("image/png");
+
+                const a = document.createElement("a");
+                a.href = dataUrl;
+                a.download = "generala-virtual.png";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                document.getElementById("png-preview-img").src = dataUrl;
+                document.getElementById("png-direct-link").href = dataUrl;
+                openModal("png-preview-modal");
+                showToast("📷 Imagen PNG lista");
+            } catch (e) {
+                showToast("⚠️ No se pudo generar la imagen");
+            }
+        }
+
+        function sanitizePdfText(str) {
+            return String(str)
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^\x20-\x7E]/g, "")
+                .replace(/\\/g, "\\\\")
+                .replace(/\(/g, "\\(")
+                .replace(/\)/g, "\\)");
+        }
+
+        function exportPDF() {
+            try {
+                const ranking = getSortedRanking();
+                const dateTxt = sanitizePdfText(getFormattedDate());
+                const pageW = 595, pageH = 842;
+                let ops = [];
+
+                // Cabecera rosa/naranja
+                ops.push("0.96 0.25 0.37 rg");
+                ops.push(`0 ${pageH - 102} ${pageW} 102 re f`);
+                ops.push("1 1 1 rg");
+                ops.push("BT /F2 22 Tf 185 786 Td (GENERALA VIRTUAL) Tj ET");
+                ops.push("1 0.94 0.96 rg");
+                ops.push(`BT /F1 10 Tf 165 765 Td (Anotador para dados fisicos - ${dateTxt}) Tj ET`);
+
+                // Resumen podio
+                ops.push("1 0.97 0.90 rg");
+                ops.push("0.96 0.62 0.04 RG 1 w");
+                ops.push("40 682 515 38 re B");
+                const summary = sanitizePdfText(
+                    ranking.map((r, i) => `${i + 1}. ${r.name}: ${r.total} pts`).join("   |   ")
+                );
+                ops.push("0.12 0.16 0.23 rg");
+                ops.push(`BT /F2 11 Tf 55 697 Td (${summary}) Tj ET`);
+
+                const startX = 40, tableW = 515, labelW = 125;
+                const colW = (tableW - labelW) / state.players.length;
+                const rowH = 32;
+                let curY = 632;
+
+                // Header tabla
+                ops.push("0.12 0.16 0.23 rg");
+                ops.push(`${startX} ${curY} ${tableW} ${rowH} re f`);
+                ops.push("1 1 1 rg");
+                ops.push(`BT /F2 10 Tf ${startX + 12} ${curY + 11} Td (CATEGORIA) Tj ET`);
+                state.players.forEach((pName, idx) => {
+                    const cn = sanitizePdfText(`${pName} (${getFilledCount(idx)}/11)`);
+                    const tx = Math.round(startX + labelW + idx * colW + (colW / 2) - (cn.length * 2.7));
+                    ops.push(`BT /F2 9 Tf ${tx} ${curY + 11} Td (${cn}) Tj ET`);
+                });
+
+                curY -= rowH;
+
+                CATEGORIES.forEach((cat, rIdx) => {
+                    if (rIdx % 2 === 0) {
+                        ops.push("0.97 0.98 1 rg");
+                        ops.push(`${startX} ${curY} ${tableW} ${rowH} re f`);
+                    }
+                    ops.push("0.88 0.91 0.94 RG 0.6 w");
+                    ops.push(`${startX} ${curY} ${tableW} ${rowH} re S`);
+                    ops.push("0.15 0.20 0.28 rg");
+                    ops.push(`BT /F2 10 Tf ${startX + 12} ${curY + 11} Td (${sanitizePdfText(cat.label)}) Tj ET`);
+
+                    state.players.forEach((_, pIdx) => {
+                        const val = state.scores[pIdx][cat.id];
+                        const txt = val === null ? "-" : (val === 0 ? "X (0)" : String(val));
+                        const tx = Math.round(startX + labelW + pIdx * colW + (colW / 2) - (txt.length * 2.7));
+                        if (val === 0) ops.push("0.88 0.11 0.28 rg");
+                        else if (val === null) ops.push("0.60 0.65 0.72 rg");
+                        else ops.push("0.06 0.09 0.16 rg");
+                        ops.push(`BT /F2 10 Tf ${tx} ${curY + 11} Td (${txt}) Tj ET`);
+                    });
+                    curY -= rowH;
+                });
+
+                // Fila TOTAL
+                ops.push("0.99 0.95 0.78 rg");
+                ops.push("0.96 0.62 0.04 RG 1.2 w");
+                ops.push(`${startX} ${curY} ${tableW} ${rowH + 4} re B`);
+                ops.push("0.12 0.16 0.23 rg");
+                ops.push(`BT /F2 11 Tf ${startX + 12} ${curY + 13} Td (TOTAL) Tj ET`);
+                state.players.forEach((_, pIdx) => {
+                    const tot = `${getPlayerTotal(pIdx)} pts`;
+                    const tx = Math.round(startX + labelW + pIdx * colW + (colW / 2) - (tot.length * 3.1));
+                    ops.push(`BT /F2 11 Tf ${tx} ${curY + 13} Td (${tot}) Tj ET`);
+                });
+
+                ops.push("0.55 0.60 0.68 rg");
+                ops.push(`BT /F1 9 Tf 205 ${curY - 36} Td (Generala Virtual - Reglas CABA) Tj ET`);
+
+                const stream = ops.join("\n");
+                const objects = [
+                    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+                    "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+                    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj\n`,
+                    `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
+                    "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+                    "6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n"
+                ];
+
+                let pdf = "%PDF-1.4\n";
+                const offsets = [0];
+                objects.forEach(o => { offsets.push(pdf.length); pdf += o; });
+                const xrefPos = pdf.length;
+                pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+                for (let i = 1; i <= objects.length; i++) {
+                    pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+                }
+                pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+                const blob = new Blob([pdf], { type: "application/pdf" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "generala-virtual.pdf";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                showToast("📄 PDF descargado");
+            } catch (e) {
+                showToast("⚠️ Abriendo impresión como PDF...");
+                window.print();
+            }
+        }
+
+        /* ==========================================================================
+           7. UTILIDADES DE MODALES, TOAST Y EVENT LISTENERS
+           ========================================================================== */
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add("is-open");
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove("is-open");
+        }
+
+        let toastTimer = null;
+        function showToast(msg, allowUndo = false) {
+            const t = document.getElementById("toast");
+            const txt = document.getElementById("toast-text");
+            const undoBtn = document.getElementById("btn-toast-undo");
+
+            txt.textContent = msg;
+            if (allowUndo && state.history.length > 0) {
+                undoBtn.classList.remove("hidden");
+                t.classList.remove("pointer-events-none");
+            } else {
+                undoBtn.classList.add("hidden");
+                t.classList.add("pointer-events-none");
+            }
+
+            t.classList.remove("opacity-0", "translate-y-2");
+            t.classList.add("opacity-100", "translate-y-0");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                t.classList.remove("opacity-100", "translate-y-0");
+                t.classList.add("opacity-0", "translate-y-2");
+                t.classList.add("pointer-events-none");
+            }, allowUndo ? 3600 : 2200);
+        }
+
+        function bindEvents() {
+            // Navegación de turnos
+            document.getElementById("btn-prev-turn").addEventListener("click", () => {
+                state.currentPlayerIdx = (state.currentPlayerIdx - 1 + state.players.length) % state.players.length;
+                renderAll();
+                saveState();
+            });
+            document.getElementById("btn-next-turn").addEventListener("click", () => {
+                state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.players.length;
+                renderAll();
+                saveState();
+            });
+
+            // Seleccionar jugador tocando la cabecera de la tabla
+            document.getElementById("table-header-row").addEventListener("click", (e) => {
+                const th = e.target.closest("[data-select-player]");
+                if (th) {
+                    state.currentPlayerIdx = parseInt(th.getAttribute("data-select-player"), 10);
+                    renderAll();
+                    saveState();
+                }
+            });
+
+            // Tocar celda de la tabla
+            document.getElementById("table-body").addEventListener("click", (e) => {
+                const td = e.target.closest("[data-cell-player]");
+                if (td) {
+                    openScorePicker(
+                        parseInt(td.getAttribute("data-cell-player"), 10),
+                        td.getAttribute("data-cell-cat")
+                    );
+                }
+            });
+
+            // Tocar chip de "le falta completar"
+            document.getElementById("missing-chips-container").addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-chip-cat]");
+                if (btn) {
+                    openScorePicker(state.currentPlayerIdx, btn.getAttribute("data-chip-cat"));
+                }
+            });
+
+            // Modal selector de puntaje
+            document.getElementById("btn-close-score-modal").addEventListener("click", () => closeModal("score-modal"));
+            document.getElementById("score-options-grid").addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-pick-val]");
+                if (btn) applyScore(btn.getAttribute("data-pick-val"));
+            });
+            document.getElementById("btn-scratch-score").addEventListener("click", () => applyScore("0"));
+            document.getElementById("btn-clear-score").addEventListener("click", clearCurrentScore);
+
+            // Deshacer y Nueva partida
+            document.getElementById("btn-undo").addEventListener("click", undoLastMove);
+            document.getElementById("btn-toast-undo").addEventListener("click", () => {
+                undoLastMove();
+                const sc = document.getElementById("scorecard-section");
+                if (sc) sc.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+            document.getElementById("btn-new-game").addEventListener("click", () => openModal("reset-modal"));
+            document.getElementById("btn-cancel-reset").addEventListener("click", () => closeModal("reset-modal"));
+            document.getElementById("btn-confirm-reset").addEventListener("click", confirmNewGame);
+
+            // Gestor de jugadoras
+            document.getElementById("btn-open-players").addEventListener("click", () => {
+                renderPlayersManager();
+                openModal("players-modal");
+            });
+            document.getElementById("btn-close-players-modal").addEventListener("click", () => closeModal("players-modal"));
+            document.getElementById("btn-done-players").addEventListener("click", () => closeModal("players-modal"));
+            document.getElementById("btn-add-player").addEventListener("click", addPlayer);
+            document.getElementById("new-player-input").addEventListener("keydown", (e) => {
+                if (e.key === "Enter") { e.preventDefault(); addPlayer(); }
+            });
+            document.getElementById("players-list-container").addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-remove-idx]");
+                if (btn) removePlayer(parseInt(btn.getAttribute("data-remove-idx"), 10));
+            });
+            document.getElementById("players-list-container").addEventListener("input", (e) => {
+                const inp = e.target.closest("[data-rename-idx]");
+                if (inp) {
+                    const idx = parseInt(inp.getAttribute("data-rename-idx"), 10);
+                    state.players[idx] = inp.value.trim() || `Jugadora ${idx + 1}`;
+                    renderAll();
+                    saveState();
+                }
+            });
+
+            // Podio
+            document.getElementById("btn-podium-close").addEventListener("click", () => closeModal("podium-modal"));
+            document.getElementById("btn-podium-rematch").addEventListener("click", confirmNewGame);
+            document.getElementById("btn-podium-png").addEventListener("click", exportPNG);
+            document.getElementById("btn-podium-pdf").addEventListener("click", exportPDF);
+
+            // Exportación principal
+            document.getElementById("btn-export-png").addEventListener("click", exportPNG);
+            document.getElementById("btn-export-pdf").addEventListener("click", exportPDF);
+            document.getElementById("btn-close-png-modal").addEventListener("click", () => closeModal("png-preview-modal"));
+
+            // Cerrar modales al tocar fuera
+            document.querySelectorAll(".modal-backdrop").forEach(bd => {
+                bd.addEventListener("click", (e) => {
+                    if (e.target === bd) bd.classList.remove("is-open");
+                });
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            bindEvents();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
